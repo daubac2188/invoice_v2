@@ -2,6 +2,9 @@
  * Totals: Subtotal = sum(line totals)
  *          GST      = Subtotal x GST%
  *          Total    = Subtotal + GST
+ * Layout: logo + company name on top, INVOICE, client/meta blocks,
+ * 6 item rows (first row only has placeholders), Subtotal/GST/Total,
+ * Due Date, notes, Bank Details, footer address on one line.
  */
 (function () {
   'use strict';
@@ -14,6 +17,11 @@
   var totalEl = document.getElementById('totalValue');
   var gstRateEl = document.getElementById('gstRate');
   var toastEl = document.getElementById('toast');
+  var logoBox = document.getElementById('logoBox');
+  var logoImg = document.getElementById('logoImg');
+  var logoPlaceholder = document.getElementById('logoPlaceholder');
+  var logoInput = document.getElementById('logoInput');
+  var footerAddressEl = document.getElementById('footerAddress');
 
   var CLIENT_DEFAULTS = [
     "Client's Company Name",
@@ -22,12 +30,8 @@
     'State & Post Code',
     'Country',
   ];
-  var ADDRESS_DEFAULTS = [
-    'Your Company Name',
-    'Street Number and Name',
-    'State & Post Code',
-    'Country',
-  ];
+
+  var logoDataUrl = null;
 
   var toastTimer = null;
   function toast(msg) {
@@ -53,9 +57,47 @@
     return (el ? el.textContent : '').trim();
   }
 
+  function escapeHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  /* ---------- Logo ---------- */
+
+  function setLogo(dataUrl) {
+    logoDataUrl = dataUrl || null;
+    if (logoDataUrl) {
+      logoImg.src = logoDataUrl;
+      logoImg.hidden = false;
+      logoPlaceholder.style.display = 'none';
+    } else {
+      logoImg.removeAttribute('src');
+      logoImg.hidden = true;
+      logoPlaceholder.style.display = '';
+    }
+  }
+
+  logoBox.addEventListener('click', function () { logoInput.click(); });
+  logoBox.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); logoInput.click(); }
+  });
+  logoInput.addEventListener('change', function () {
+    var file = logoInput.files && logoInput.files[0];
+    if (!file) return;
+    if (!/^image\//.test(file.type)) { toast('Please choose an image file for the logo.'); return; }
+    var reader = new FileReader();
+    reader.onload = function () { setLogo(reader.result); toast('Logo added'); };
+    reader.onerror = function () { toast('Could not read that logo file.'); };
+    reader.readAsDataURL(file);
+    logoInput.value = '';
+  });
+
   /* ---------- Line items ---------- */
 
-  function addRow(desc, qty, price) {
+  function addRow(desc, qty, price, isFirst) {
     var tr = document.createElement('tr');
 
     var descTd = document.createElement('td');
@@ -63,7 +105,8 @@
     descSpan.className = 'editable';
     descSpan.contentEditable = 'true';
     descSpan.spellcheck = false;
-    descSpan.setAttribute('data-placeholder', '');
+    // Placeholder text on the first row only.
+    descSpan.setAttribute('data-placeholder', isFirst ? 'Description' : '');
     descSpan.textContent = desc || '';
     descTd.appendChild(descSpan);
     tr.appendChild(descTd);
@@ -74,6 +117,8 @@
     qtyInput.type = 'number';
     qtyInput.min = '0';
     qtyInput.step = '1';
+    qtyInput.className = 'qty-input';
+    if (isFirst) qtyInput.placeholder = 'Quantity';
     qtyInput.value = qty == null ? '' : String(qty);
     qtyInput.setAttribute('aria-label', 'Quantity');
     qtyTd.appendChild(qtyInput);
@@ -85,6 +130,8 @@
     priceInput.type = 'number';
     priceInput.min = '0';
     priceInput.step = '0.01';
+    priceInput.className = 'price-input';
+    if (isFirst) priceInput.placeholder = 'Unit Price';
     priceInput.value = price == null ? '' : String(price);
     priceInput.setAttribute('aria-label', 'Unit Price');
     priceTd.appendChild(priceInput);
@@ -125,13 +172,14 @@
     var trs = itemsBody.querySelectorAll('tr');
     trs.forEach(function (tr) {
       var desc = tr.querySelector('td .editable');
-      var inputs = tr.querySelectorAll('input[type="number"]');
+      var qtyInput = tr.querySelector('.qty-input');
+      var priceInput = tr.querySelector('.price-input');
       var totalElRow = tr.querySelector('.row-total');
       rows.push({
         el: tr,
         description: desc ? textOf(desc) : '',
-        qty: inputs[0] ? num(inputs[0].value) : 0,
-        price: inputs[1] ? num(inputs[1].value) : 0,
+        qty: qtyInput ? num(qtyInput.value) : 0,
+        price: priceInput ? num(priceInput.value) : 0,
         totalEl: totalElRow,
       });
     });
@@ -158,26 +206,25 @@
 
   function resetInvoice() {
     document.querySelector('.company-name').textContent = 'Your Company Name';
+    setLogo(null);
     document.querySelectorAll('.client-block .editable').forEach(function (el, i) {
       el.textContent = CLIENT_DEFAULTS[i] || '';
     });
     document.querySelectorAll('.meta-value').forEach(function (el) { el.textContent = ''; });
-    document.querySelectorAll('.company-address .editable').forEach(function (el, i) {
-      el.textContent = ADDRESS_DEFAULTS[i] || '';
-    });
     itemsBody.innerHTML = '';
-    for (var i = 0; i < START_ROWS; i++) addRow('', '', '');
+    for (var i = 0; i < START_ROWS; i++) addRow('', '', '', i === 0);
     gstRateEl.value = String(DEFAULT_GST);
     var due = document.querySelector('.due-date .editable');
     if (due) due.textContent = '';
     var notes = document.querySelector('.notes');
     if (notes) notes.textContent = '';
     document.querySelectorAll('.bank-value').forEach(function (el) { el.textContent = ''; });
+    if (footerAddressEl) footerAddressEl.textContent = '';
     recalc();
     toast('New invoice started');
   }
 
-  /* ---------- PDF ---------- */
+  /* ---------- Shared invoice data ---------- */
 
   function getMetaValues() {
     var vals = document.querySelectorAll('.meta-value');
@@ -187,6 +234,31 @@
       reference: vals[2] ? textOf(vals[2]) : '',
     };
   }
+
+  function collectInvoice() {
+    var clientLines = [];
+    document.querySelectorAll('.client-block .editable').forEach(function (el) { clientLines.push(textOf(el)); });
+    var bankLabels = ['Bank Name', 'Account Name', 'BSB', 'Account No.'];
+    var bankValues = [];
+    document.querySelectorAll('.bank-value').forEach(function (el) { bankValues.push(textOf(el)); });
+    var due = document.querySelector('.due-date .editable');
+    var notesEl = document.querySelector('.notes');
+    return {
+      company: textOf(document.querySelector('.company-name')) || 'Your Company Name',
+      logo: logoDataUrl,
+      clientLines: clientLines,
+      meta: getMetaValues(),
+      rows: getRows(),
+      totals: recalc(),
+      due: due ? textOf(due) : '',
+      notes: notesEl ? textOf(notesEl) : '',
+      bankLabels: bankLabels,
+      bankValues: bankValues,
+      footerAddress: footerAddressEl ? textOf(footerAddressEl) : '',
+    };
+  }
+
+  /* ---------- PDF ---------- */
 
   function savePdf() {
     var jspdf = window.jspdf;
@@ -203,44 +275,46 @@
         if (y + needed > pageH - 15) { doc.addPage(); y = 18; }
       }
 
-      var company = textOf(document.querySelector('.company-name')) || 'Your Company Name';
-      var meta = getMetaValues();
-      var totals = recalc();
+      var inv = collectInvoice();
+      var totals = inv.totals;
 
       doc.setFont('helvetica', 'normal');
+      // Logo + company name at the top.
+      var nameX = margin;
+      if (inv.logo) {
+        try {
+          var fmt = inv.logo.indexOf('image/png') === 5 ? 'PNG' : 'JPEG';
+          doc.addImage(inv.logo, fmt, margin, y - 6, 28, 18);
+          nameX = margin + 33;
+        } catch (e) { /* logo that jsPDF cannot decode: keep the name only */ }
+      }
       doc.setFontSize(22);
-      doc.text(company, margin, y); y += 12;
+      doc.text(inv.company, nameX, y + 4);
+      y += 14;
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(16);
       doc.text('INVOICE', margin, y); y += 12;
 
-      // Header blocks: client | meta | company address
-      var clientLines = [];
-      document.querySelectorAll('.client-block .editable').forEach(function (el) { clientLines.push(textOf(el)); });
-      var addressLines = [];
-      document.querySelectorAll('.company-address .editable').forEach(function (el) { addressLines.push(textOf(el)); });
+      // Header blocks: client | meta
       var startY = y;
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(10);
-      clientLines.forEach(function (line) { doc.text(line, margin, y); y += 5; });
+      inv.clientLines.forEach(function (line) { doc.text(line, margin, y); y += 5; });
       var metaY = startY;
       doc.setFont('helvetica', 'bold');
       var metaRows = [
-        ['Invoice Date', meta.date],
-        ['Invoice Number', meta.number],
-        ['Reference/PO #', meta.reference],
+        ['Invoice Date', inv.meta.date],
+        ['Invoice Number', inv.meta.number],
+        ['Reference/PO #', inv.meta.reference],
       ];
       metaRows.forEach(function (row) {
-        doc.text(row[0], 85, metaY);
+        doc.text(row[0], 110, metaY);
         doc.setFont('helvetica', 'normal');
-        doc.text(row[1], 125, metaY);
+        doc.text(row[1], 150, metaY);
         doc.setFont('helvetica', 'bold');
         metaY += 5;
       });
-      var addrY = startY;
-      doc.setFont('helvetica', 'normal');
-      addressLines.forEach(function (line) { doc.text(line, 155, addrY); addrY += 5; });
-      y = Math.max(y, metaY, addrY) + 10;
+      y = Math.max(y, metaY) + 10;
 
       // Table header
       doc.setFont('helvetica', 'bold');
@@ -254,8 +328,7 @@
 
       // Table rows
       doc.setFont('helvetica', 'normal');
-      var rows = getRows();
-      rows.forEach(function (r, i) {
+      inv.rows.forEach(function (r, i) {
         ensureSpace(10);
         if (i % 2 === 1) {
           doc.setFillColor(239, 239, 239);
@@ -286,17 +359,14 @@
 
       // Due date / notes
       ensureSpace(20);
-      var due = document.querySelector('.due-date .editable');
       doc.setFont('helvetica', 'bold');
       doc.text('Due Date:', margin, y);
       doc.setFont('helvetica', 'normal');
-      doc.text(due ? textOf(due) : '', margin + 25, y);
+      doc.text(inv.due, margin + 25, y);
       y += 10;
       doc.text('Additional notes', margin, y); y += 6;
-      var notesEl = document.querySelector('.notes');
-      var notes = notesEl ? textOf(notesEl) : '';
-      if (notes) {
-        var wrapped = doc.splitTextToSize(notes, right - margin);
+      if (inv.notes) {
+        var wrapped = doc.splitTextToSize(inv.notes, right - margin);
         wrapped.forEach(function (line) { ensureSpace(6); doc.text(line, margin, y); y += 5; });
       }
       y += 8;
@@ -308,19 +378,25 @@
       doc.text('Bank Details', margin, y); y += 8;
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(10);
-      var bankLabels = ['Bank Name', 'Account Name', 'BSB', 'Account No.'];
-      var bankValues = [];
-      document.querySelectorAll('.bank-value').forEach(function (el) { bankValues.push(textOf(el)); });
-      bankValues.forEach(function (val, i) {
+      inv.bankValues.forEach(function (val, i) {
         ensureSpace(6);
         doc.setFont('helvetica', 'bold');
-        doc.text(bankLabels[i], margin, y);
+        doc.text(inv.bankLabels[i], margin, y);
         doc.setFont('helvetica', 'normal');
         doc.text(val, margin + 35, y);
         y += 6;
       });
+      y += 6;
 
-      var filename = (meta.number ? meta.number.replace(/[^A-Za-z0-9-_]+/g, '-') : 'invoice') + '.pdf';
+      // Footer: company address on one line
+      if (inv.footerAddress) {
+        ensureSpace(10);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(10);
+        doc.text(inv.footerAddress, margin, y);
+      }
+
+      var filename = (inv.meta.number ? inv.meta.number.replace(/[^A-Za-z0-9-_]+/g, '-') : 'invoice') + '.pdf';
       doc.save(filename);
       toast('PDF downloaded: ' + filename);
     } catch (err) {
@@ -328,30 +404,91 @@
     }
   }
 
+  /* ---------- Print (new tab, auto print dialog) ---------- */
+
+  function buildPrintHTML(inv) {
+    var totals = inv.totals;
+    var rowsHtml = inv.rows.map(function (r, i) {
+      return '<tr class="' + (i % 2 === 1 ? 'alt' : '') + '"><td>' + escapeHtml(r.description) +
+        '</td><td class="num">' + (r.qty ? escapeHtml(String(r.qty)) : '') +
+        '</td><td class="num">' + (r.price ? escapeHtml(money(r.price)) : '') +
+        '</td><td class="num">' + escapeHtml(money(r.qty * r.price)) + '</td></tr>';
+    }).join('');
+    var clientHtml = inv.clientLines.map(function (line) {
+      return '<p>' + escapeHtml(line) + '</p>';
+    }).join('');
+    var bankHtml = inv.bankValues.map(function (val, i) {
+      return '<p><strong>' + escapeHtml(inv.bankLabels[i]) + '</strong> ' + escapeHtml(val) + '</p>';
+    }).join('');
+    var logoHtml = inv.logo
+      ? '<img src="' + inv.logo + '" alt="Company logo" style="max-width:120px;max-height:70px;object-fit:contain;">'
+      : '';
+    return '<!DOCTYPE html><html lang="en-AU"><head><meta charset="UTF-8">' +
+      '<title>Invoice ' + escapeHtml(inv.meta.number) + '</title>' +
+      '<style>body{font-family:Arial,Helvetica,sans-serif;color:#222;margin:0}' +
+      '.paper{padding:15mm}.brand{display:flex;align-items:center;gap:16px;margin-bottom:28px}' +
+      '.company{font-size:38px;margin:0;line-height:1.15}' +
+      'h1{font-size:26px;margin:0 0 18px;color:#333}' +
+      '.head{display:flex;justify-content:space-between;gap:24px;margin-bottom:40px}' +
+      '.head p{margin:0 0 4px}.meta-row{margin-bottom:10px}.meta-row b{display:inline-block;width:118px}' +
+      'table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px 6px;vertical-align:top}' +
+      'th{border-bottom:2px solid #222}.num{text-align:right;white-space:nowrap}' +
+      'tbody td{border-bottom:1px solid #ddd}tr.alt{background:#efefef}' +
+      '.totals{margin-left:auto;width:340px}.total-row{display:flex;justify-content:space-between;padding:6px 0}' +
+      '.grand{border-top:2px solid #222;margin-top:6px;padding-top:10px;font-weight:700}' +
+      '.fields{margin-top:36px}.notes{min-height:48px}' +
+      '.bank{margin-top:36px}.bank p{margin:0 0 4px}' +
+      '.footer{margin-top:36px;color:#444}' +
+      '@page{size:A4;margin:15mm}</style></head><body><div class="paper">' +
+      '<div class="brand">' + logoHtml + '<p class="company">' + escapeHtml(inv.company) + '</p></div>' +
+      '<h1>INVOICE</h1>' +
+      '<div class="head"><div>' + clientHtml + '</div><div>' +
+      '<p class="meta-row"><b>Invoice Date</b> ' + escapeHtml(inv.meta.date) + '</p>' +
+      '<p class="meta-row"><b>Invoice Number</b> ' + escapeHtml(inv.meta.number) + '</p>' +
+      '<p class="meta-row"><b>Reference/PO #</b> ' + escapeHtml(inv.meta.reference) + '</p>' +
+      '</div></div>' +
+      '<table><thead><tr><th>Description</th><th class="num">Quantity</th><th class="num">Unit Price</th><th class="num">Total price AUD</th></tr></thead>' +
+      '<tbody>' + rowsHtml + '</tbody></table>' +
+      '<div class="totals">' +
+      '<div class="total-row"><span>Subtotal AUD</span><span>' + escapeHtml(money(totals.subtotal)) + '</span></div>' +
+      '<div class="total-row"><span>GST (' + escapeHtml(String(totals.gstRate)) + '%) AUD</span><span>' + escapeHtml(money(totals.gst)) + '</span></div>' +
+      '<div class="total-row grand"><span>TOTAL AUD</span><span>' + escapeHtml(money(totals.total)) + '</span></div>' +
+      '</div>' +
+      '<div class="fields"><p><strong>Due Date:</strong> ' + escapeHtml(inv.due) + '</p>' +
+      '<p>Additional notes</p><p class="notes">' + escapeHtml(inv.notes) + '</p></div>' +
+      '<div class="bank"><h4>Bank Details</h4>' + bankHtml + '</div>' +
+      (inv.footerAddress ? '<div class="footer"><p>' + escapeHtml(inv.footerAddress) + '</p></div>' : '') +
+      '</div></body></html>';
+  }
+
+  function printInvoice() {
+    try {
+      var html = buildPrintHTML(collectInvoice());
+      var win = window.open('', '_blank');
+      if (!win) { window.print(); return; }
+      win.document.write(html);
+      win.document.close();
+      win.focus();
+      setTimeout(function () {
+        try { win.print(); } catch (e) { window.print(); }
+      }, 250);
+    } catch (err) {
+      window.print();
+    }
+  }
+
   /* ---------- Wire up ---------- */
 
-  for (var i = 0; i < START_ROWS; i++) addRow('', '', '');
+  for (var i = 0; i < START_ROWS; i++) addRow('', '', '', i === 0);
 
   gstRateEl.addEventListener('input', recalc);
 
-  // Keep the company address in sync with the big company name
-  // until the user edits the address block itself.
-  var companyNameEl = document.querySelector('.company-name');
-  var addressFirstEl = document.querySelector('.company-address .editable');
-  if (companyNameEl && addressFirstEl) {
-    companyNameEl.addEventListener('input', function () {
-      if (addressFirstEl.textContent.trim() === 'Your Company Name' || addressFirstEl.textContent.trim() === '') {
-        addressFirstEl.textContent = companyNameEl.textContent;
-      }
-    });
-  }
-
   document.getElementById('addRowBtn').addEventListener('click', function () {
-    addRow('', '', '');
+    addRow('', '', '', itemsBody.querySelectorAll('tr').length === 0);
     recalc();
   });
   document.getElementById('savePdfBtn').addEventListener('click', savePdf);
-  document.getElementById('printBtn').addEventListener('click', function () { window.print(); });
+  document.getElementById('printBtn').addEventListener('click', printInvoice);
   document.getElementById('clearBtn').addEventListener('click', function () {
     if (window.confirm('Start a new invoice? This clears all fields on this invoice.')) {
       resetInvoice();

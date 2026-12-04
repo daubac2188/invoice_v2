@@ -26,12 +26,19 @@
   <main class="page-wrap">
     <!-- White A4 paper -->
     <article class="paper" id="invoicePaper" aria-label="Invoice">
-      <!-- Company name -->
-      <h2 class="company-name editable" contenteditable="true" spellcheck="false" data-placeholder="Your Company Name">Your Company Name</h2>
+      <!-- Logo + company name -->
+      <div class="brand-row">
+        <div class="logo-box" id="logoBox" role="button" tabindex="0" title="Click to upload logo">
+          <span class="logo-placeholder" id="logoPlaceholder">+ Add logo<br>Click to upload</span>
+          <img id="logoImg" class="logo-img" alt="Company logo" hidden>
+          <input type="file" id="logoInput" accept="image/*" hidden>
+        </div>
+        <h2 class="company-name editable" contenteditable="true" spellcheck="false" data-placeholder="Your Company Name">Your Company Name</h2>
+      </div>
 
       <h3 class="invoice-heading">INVOICE</h3>
 
-      <!-- Header blocks: client | meta | company address -->
+      <!-- Header blocks: client | meta -->
       <section class="header-blocks">
         <div class="client-block">
           <p class="editable" contenteditable="true" spellcheck="false" data-placeholder="Client's Company Name">Client's Company Name</p>
@@ -52,15 +59,8 @@
           </div>
           <div class="meta-row">
             <span class="meta-label">Reference/PO #</span>
-            <span class="meta-value editable" contenteditable="true" spellcheck="false" data-placeholder=""></span>
+            <span class="meta-value editable" contenteditable="true" spellcheck="false" data-placeholder="e.g. PO-1001"></span>
           </div>
-        </div>
-
-        <div class="company-address">
-          <p class="editable" contenteditable="true" spellcheck="false" data-placeholder="Your Company Name">Your Company Name</p>
-          <p class="editable" contenteditable="true" spellcheck="false" data-placeholder="Street Number and Name">Street Number and Name</p>
-          <p class="editable" contenteditable="true" spellcheck="false" data-placeholder="State &amp; Post Code">State &amp; Post Code</p>
-          <p class="editable" contenteditable="true" spellcheck="false" data-placeholder="Country">Country</p>
         </div>
       </section>
 
@@ -76,7 +76,7 @@
           </tr>
         </thead>
         <tbody id="itemsBody">
-          <!-- Rows are rendered by app.js (6 starting rows) -->
+          <!-- Rows are rendered by app.js (6 starting rows, first row only has placeholders) -->
         </tbody>
       </table>
 
@@ -131,6 +131,11 @@
           </div>
         </div>
       </section>
+
+      <!-- Footer: company address, one line -->
+      <footer class="invoice-footer">
+        <p class="footer-address editable" id="footerAddress" contenteditable="true" spellcheck="false" data-placeholder="Street Number and Name, State &amp; Post Code, Country"></p>
+      </footer>
     </article>
   </main>
 
