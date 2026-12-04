@@ -18,14 +18,14 @@
   var gstRateEl = document.getElementById('gstRate');
   var toastEl = document.getElementById('toast');
   var logoBox = document.getElementById('logoBox');
-  var logoImg = document.getElementById('logoImg');
+  var logoImg = null; // Created only after a logo loads successfully; no <img> in the markup before upload.
   var logoPlaceholder = document.getElementById('logoPlaceholder');
   var logoInput = document.getElementById('logoInput');
   var footerAddressEl = document.getElementById('footerAddress');
 
   var CLIENT_DEFAULTS = [
     "Client's Company Name",
-    "Attention: Client's Name",
+    "Client's Name",
     'Street Number & Name or PO Box',
     'State & Post Code',
     'Country',
@@ -68,16 +68,32 @@
   /* ---------- Logo ---------- */
 
   function setLogo(dataUrl) {
+    // Remove any previous logo image first (also the Clear path).
+    if (logoImg) { logoImg.remove(); logoImg = null; }
     logoDataUrl = dataUrl || null;
-    if (logoDataUrl) {
-      logoImg.src = logoDataUrl;
-      logoImg.hidden = false;
-      logoPlaceholder.style.display = 'none';
-    } else {
-      logoImg.removeAttribute('src');
-      logoImg.hidden = true;
+    if (!logoDataUrl) {
       logoPlaceholder.style.display = '';
+      return;
     }
+    // Create the <img> only now, and only show it once it loads
+    // successfully — before upload there is no <img> at all, so no
+    // broken-image icon can appear.
+    var img = document.createElement('img');
+    img.className = 'logo-img';
+    img.alt = 'Company logo';
+    img.onload = function () {
+      logoImg = img;
+      logoPlaceholder.style.display = 'none';
+    };
+    img.onerror = function () {
+      img.remove();
+      logoImg = null;
+      logoDataUrl = null;
+      logoPlaceholder.style.display = '';
+      toast('Could not load that logo image.');
+    };
+    logoBox.insertBefore(img, logoInput);
+    img.src = logoDataUrl;
   }
 
   logoBox.addEventListener('click', function () { logoInput.click(); });
@@ -236,8 +252,18 @@
   }
 
   function collectInvoice() {
-    var clientLines = [];
-    document.querySelectorAll('.client-block .editable').forEach(function (el) { clientLines.push(textOf(el)); });
+    // Client fields in order: company, attention name, street, state, country.
+    // "Attention:" is a fixed static label, not an editable field, so it is
+    // prepended here (and in print/PDF) rather than stored in the field.
+    var clientFields = [];
+    document.querySelectorAll('.client-block .editable').forEach(function (el) { clientFields.push(textOf(el)); });
+    var clientLines = [
+      clientFields[0] || '',
+      clientFields[1] ? 'Attention: ' + clientFields[1] : 'Attention:',
+      clientFields[2] || '',
+      clientFields[3] || '',
+      clientFields[4] || '',
+    ];
     var bankLabels = ['Bank Name', 'Account Name', 'BSB', 'Account No.'];
     var bankValues = [];
     document.querySelectorAll('.bank-value').forEach(function (el) { bankValues.push(textOf(el)); });

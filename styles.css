@@ -91,7 +91,9 @@ body {
   font-size: 13px;
   cursor: pointer;
   padding: 8px;
+  overflow: hidden;
 }
+.logo-placeholder { overflow-wrap: break-word; line-height: 1.35; }
 .logo-box:hover, .logo-box:focus { border-color: #0b6b4f; color: #0b6b4f; outline: none; }
 .logo-img { max-width: 124px; max-height: 72px; object-fit: contain; display: block; }
 
@@ -130,6 +132,18 @@ body {
   margin-bottom: 40px;
 }
 .header-blocks p { margin: 0 0 4px; }
+/* Each client field is its own block-level row, so company name and
+   client name can never sit on the same line. */
+.client-row { display: block; margin: 0 0 4px; }
+.client-row .editable { display: block; }
+.attention-row { display: flex; gap: 6px; align-items: baseline; }
+.attention-row .editable { display: inline-block; flex: 1; min-width: 0; }
+.attention-label {
+  flex: 0 0 auto;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
 .meta-row {
   display: flex;
   gap: 10px;
@@ -237,6 +251,8 @@ body {
   .paper { padding: 32px 20px; min-height: 0; }
   .company-name { font-size: 28px; }
   .brand-row { flex-wrap: wrap; }
+  .logo-box { width: 170px; min-height: 64px; font-size: 12px; padding: 6px; }
+  .logo-placeholder { font-size: 12px; line-height: 1.35; }
   .header-blocks { grid-template-columns: 1fr; gap: 12px; }
   .bank-grid { grid-template-columns: 1fr; }
   .col-qty { width: 64px; }
@@ -252,7 +268,7 @@ body {
   .paper { box-shadow: none; width: auto; max-width: none; min-height: 0; padding: 0; }
   .editable:empty::before { content: ""; }
   .items-table input[type="number"]::placeholder { color: transparent; }
-  .logo-box:has(img[hidden]) { display: none; }
+  .logo-box:not(:has(img)) { display: none; }
   .logo-placeholder { display: none; }
   @page { size: A4; margin: 15mm; }
 }
