@@ -22,12 +22,31 @@
   var logoPlaceholder = document.getElementById('logoPlaceholder');
   var logoInput = document.getElementById('logoInput');
   var footerAddressEl = document.getElementById('footerAddress');
+  var invoiceDateEl = document.getElementById('invoiceDate');
 
+  /* Invoice Date: today's date in Australian DD/MM/YYYY format,
+   * from the user's local timezone. The field stays click-to-edit,
+   * so the user can change it manually afterwards. */
+  function todayDateString() {
+    var now = new Date(); // local timezone
+    var dd = String(now.getDate()).padStart(2, '0');
+    var mm = String(now.getMonth() + 1).padStart(2, '0');
+    var yyyy = String(now.getFullYear());
+    return dd + '/' + mm + '/' + yyyy;
+  }
+
+  function setInvoiceDateToToday() {
+    if (invoiceDateEl) invoiceDateEl.textContent = todayDateString();
+  }
+
+  /* Client fields start empty (placeholders show) — per the user's
+   * GitHub web edit "Refactor client information fields to be empty".
+   * resetInvoice() therefore clears them instead of restoring label text. */
   var CLIENT_DEFAULTS = [
-    "Client's Company Name",
-    "Client's Name",
-    'Street Number & Name or PO Box',
-    'State & Post Code',
+    '',
+    '',
+    '',
+    '',
   ];
 
   var logoDataUrl = null;
@@ -226,6 +245,7 @@
       el.textContent = CLIENT_DEFAULTS[i] || '';
     });
     document.querySelectorAll('.meta-value').forEach(function (el) { el.textContent = ''; });
+    setInvoiceDateToToday();
     itemsBody.innerHTML = '';
     for (var i = 0; i < START_ROWS; i++) addRow('', '', '', i === 0);
     gstRateEl.value = String(DEFAULT_GST);
@@ -526,6 +546,7 @@
 
   for (var i = 0; i < START_ROWS; i++) addRow('', '', '', i === 0);
 
+  setInvoiceDateToToday();
   gstRateEl.addEventListener('input', recalc);
 
   document.getElementById('addRowBtn').addEventListener('click', function () {
