@@ -28,7 +28,6 @@
     "Client's Name",
     'Street Number & Name or PO Box',
     'State & Post Code',
-    'Country',
   ];
 
   var logoDataUrl = null;
@@ -252,7 +251,7 @@
   }
 
   function collectInvoice() {
-    // Client fields in order: company, attention name, street, state, country.
+    // Client fields in order: company, attention name, street, state.
     // "Attention:" is a fixed static label, not an editable field, so it is
     // prepended here (and in print/PDF) rather than stored in the field.
     var clientFields = [];
@@ -262,7 +261,6 @@
       clientFields[1] ? 'Attention: ' + clientFields[1] : 'Attention:',
       clientFields[2] || '',
       clientFields[3] || '',
-      clientFields[4] || '',
     ];
     var bankLabels = ['Bank Name', 'Account Name', 'BSB', 'Account No.'];
     var bankValues = [];
@@ -323,9 +321,24 @@
 
       // Header blocks: client | meta
       var startY = y;
-      doc.setFont('helvetica', 'normal');
       doc.setFontSize(10);
-      inv.clientLines.forEach(function (line) { doc.text(line, margin, y); y += 5; });
+      // Client's Company Name bold; the client's name after "Attention:"
+      // bold with a regular-weight "Attention:" label; other lines normal.
+      inv.clientLines.forEach(function (line, i) {
+        if (i === 0) {
+          doc.setFont('helvetica', 'bold');
+          doc.text(line, margin, y);
+        } else if (i === 1 && line.indexOf('Attention: ') === 0) {
+          doc.setFont('helvetica', 'normal');
+          doc.text('Attention: ', margin, y);
+          doc.setFont('helvetica', 'bold');
+          doc.text(line.slice('Attention: '.length), margin + doc.getTextWidth('Attention: '), y);
+        } else {
+          doc.setFont('helvetica', 'normal');
+          doc.text(line, margin, y);
+        }
+        y += 5;
+      });
       var metaY = startY;
       doc.setFont('helvetica', 'bold');
       var metaRows = [
@@ -440,7 +453,13 @@
         '</td><td class="num">' + (r.price ? escapeHtml(money(r.price)) : '') +
         '</td><td class="num">' + escapeHtml(money(r.qty * r.price)) + '</td></tr>';
     }).join('');
-    var clientHtml = inv.clientLines.map(function (line) {
+    // Client's Company Name bold; the client's name after "Attention:"
+    // bold with a regular-weight "Attention:" label; other lines normal.
+    var clientHtml = inv.clientLines.map(function (line, i) {
+      if (i === 0) return '<p><strong>' + escapeHtml(line) + '</strong></p>';
+      if (i === 1 && line.indexOf('Attention: ') === 0) {
+        return '<p>Attention: <strong>' + escapeHtml(line.slice('Attention: '.length)) + '</strong></p>';
+      }
       return '<p>' + escapeHtml(line) + '</p>';
     }).join('');
     var bankHtml = inv.bankValues.map(function (val, i) {

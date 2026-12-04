@@ -136,6 +136,10 @@ body {
    client name can never sit on the same line. */
 .client-row { display: block; margin: 0 0 4px; }
 .client-row .editable { display: block; }
+/* Client's Company Name and the client's name after "Attention:" are bold;
+   the "Attention:" label itself stays regular weight. */
+.client-company { font-weight: 700; }
+.attention-name { font-weight: 700; }
 .attention-row { display: flex; gap: 6px; align-items: baseline; }
 .attention-row .editable { display: inline-block; flex: 1; min-width: 0; }
 .attention-label {
